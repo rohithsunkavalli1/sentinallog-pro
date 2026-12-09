@@ -77,6 +77,19 @@ public class DataSeeder implements CommandLineRunner {
                     new DetectionRule("HIGH_LATENCY", "High Latency Anomaly", 1500, 60, true),
                     new DetectionRule("RATE_SPIKE", "Rate Spike Detection", 20, 10, true)
             ));
+        } else {
+            detectionRuleRepository.findByRuleKey("BRUTE_FORCE").ifPresent(r -> {
+                r.setName("Brute-Force Login Shield");
+                detectionRuleRepository.save(r);
+            });
+            detectionRuleRepository.findByRuleKey("HIGH_LATENCY").ifPresent(r -> {
+                r.setName("High Latency Anomaly");
+                detectionRuleRepository.save(r);
+            });
+            detectionRuleRepository.findByRuleKey("RATE_SPIKE").ifPresent(r -> {
+                r.setName("Rate Spike Detection");
+                detectionRuleRepository.save(r);
+            });
         }
     }
 

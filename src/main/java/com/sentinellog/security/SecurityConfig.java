@@ -34,7 +34,7 @@ public class SecurityConfig {
                                 "/",
                                 "/login",
                                 "/register",
-                                "/api/logs/**",
+                                "/api/**",
                                 "/h2-console/**",
                                 "/css/**",
                                 "/js/**",

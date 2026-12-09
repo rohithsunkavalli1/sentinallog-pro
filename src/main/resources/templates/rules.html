@@ -15,11 +15,11 @@
         <div class="grid gap-4 md:grid-cols-3">
             <div th:each="rule : ${rules}" th:fragment="ruleCard"
                  th:id="'rule-card-' + ${rule.id}"
-                 class="glass-card rounded-xl p-5 relative">
+                 class="rule-card glass-card rounded-xl p-5 relative">
                 <div class="absolute top-4 right-4" th:if="${param.saved != null}">
                     <span class="rounded bg-[#10B981]/20 px-2 py-0.5 font-mono text-[10px] text-[#10B981]">Saved ✓</span>
                 </div>
-                <form th:attr="hx-post='/rules/' + ${rule.id} + '/update', hx-target='#rule-card-' + ${rule.id}"
+                <form th:attr="hx-post='/rules/' + ${rule.id} + '/update', hx-target='closest .rule-card'"
                       hx-swap="outerHTML"
                       class="space-y-4">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>

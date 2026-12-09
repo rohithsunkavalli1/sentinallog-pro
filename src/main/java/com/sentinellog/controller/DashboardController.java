@@ -96,4 +96,52 @@ public class DashboardController {
         });
         return "";
     }
+
+    @GetMapping("/api/dashboard/stats")
+    @ResponseBody
+    public Map<String, Object> getDashboardStats() {
+        List<ApiLog> allLogs = apiLogRepository.findAll();
+        long totalRequests = allLogs.size();
+        long avgLatencyMs = allLogs.isEmpty() ? 0
+                : Math.round(allLogs.stream().mapToLong(ApiLog::getResponseTimeMs).average().orElse(0));
+
+        List<ApiLog> recentLogs = apiLogRepository.findTop50ByOrderByTimestampDesc()
+                .stream().limit(20).toList();
+        List<SecurityAlert> recentAlerts = securityAlertRepository.findTop20ByOrderByCreatedAtDesc()
+                .stream().filter(a -> !a.isResolved()).limit(10).toList();
+
+        Map<String, int[]> buckets = new LinkedHashMap<>();
+        for (ApiLog log : allLogs) {
+            String label = BUCKET_FMT.format(log.getTimestamp());
+            int[] counts = buckets.computeIfAbsent(label, k -> new int[2]);
+            if (log.getStatusCode() >= 400 || log.getResponseTimeMs() > 1500) {
+                counts[1]++;
+            } else {
+                counts[0]++;
+            }
+        }
+
+        List<String> chartLabels = new ArrayList<>(buckets.keySet());
+        if (chartLabels.size() > 8) {
+            chartLabels = chartLabels.subList(chartLabels.size() - 8, chartLabels.size());
+        }
+        List<Integer> normalCounts = new ArrayList<>();
+        List<Integer> threatCounts = new ArrayList<>();
+        for (String lbl : chartLabels) {
+            normalCounts.add(buckets.get(lbl)[0]);
+            threatCounts.add(buckets.get(lbl)[1]);
+        }
+
+        return Map.of(
+                "totalRequests", totalRequests,
+                "openAlerts", securityAlertRepository.countByResolvedFalse(),
+                "blockedCount", blockedIpRepository.count(),
+                "avgLatencyMs", avgLatencyMs,
+                "recentLogs", recentLogs,
+                "recentAlerts", recentAlerts,
+                "chartLabels", chartLabels,
+                "normalCounts", normalCounts,
+                "threatCounts", threatCounts
+        );
+    }
 }
