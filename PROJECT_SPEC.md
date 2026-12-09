@@ -113,12 +113,12 @@
 - [x] Build `/` Landing Page, `/login` (with 1-Click Demo Admin & Analyst logins), and `/register`
 
 ### Phase 2: Ingestion, Firewall & Rule Engine
-- [ ] Implement `X-API-KEY` authentication filter/validation for log ingestion endpoints
-- [ ] Implement IP Blocklist Spring Filter (`403 Forbidden` immediate rejection for blocked IPs)
-- [ ] Build log ingestion REST endpoint (`POST /api/v1/logs`)
-- [ ] Implement Dynamic Detection Engine evaluating `DetectionRule` thresholds (Brute-Force, SQLi/Bad Payload, Latency Spike, Rate Limit) and generating `SecurityAlert` records
-- [ ] Build `/firewall` page with HTMX searchable IP table and one-click Block/Unblock actions
-- [ ] Build `/rules` page with live threshold sliders/forms and `X-API-KEY` generator/management
+- [x] Implement `X-API-KEY` authentication filter/validation for log ingestion endpoints
+- [x] Implement IP Blocklist Spring Filter (`403 Forbidden` immediate rejection for blocked IPs)
+- [x] Build log ingestion REST endpoint (`POST /api/v1/logs` -> `POST /api/logs`)
+- [x] Implement Dynamic Detection Engine evaluating `DetectionRule` thresholds (Brute-Force, SQLi/Bad Payload, Latency Spike, Rate Limit) and generating `SecurityAlert` records
+- [x] Build `/firewall` page with HTMX searchable IP table and one-click Block/Unblock actions
+- [x] Build `/rules` page with live threshold sliders/forms and `X-API-KEY` generator/management
 
 ### Phase 3: Dashboard, SSE & Simulator
 - [ ] Implement SSE emitter service (`SseEmitter` registry) broadcasting live logs, alerts, and KPI updates
@@ -142,3 +142,7 @@
   - **Seeding (`com.sentinellog.config.DataSeeder`):** Seeds `admin`/`admin123` (`ADMIN`), `analyst`/`analyst123` (`ANALYST`), demo API key `sl_live_demo_key_987654321`, 3 default `DetectionRule` rows (`BRUTE_FORCE`, `HIGH_LATENCY`, `RATE_SPIKE`), 15 sample `ApiLog` entries, and 2 sample `SecurityAlert` entries.
   - **Security (`com.sentinellog.security`):** `CustomUserDetailsService` and `SecurityConfig` (`BCryptPasswordEncoder`, public `/`, `/login`, `/register`, `/api/logs/**`, `/h2-console/**`, static assets; protected `/dashboard/**`, `/firewall/**`, `/rules/**`).
   - **Controllers & Views:** `AuthController` (`/`, `/login`, `/register` -> `index.html`, `login.html`, `register.html`), `DashboardController` (`/dashboard` Phase 1 stub), `fragments/layout.html` (obsidian `#09090B` + `#121215` glass cards, `Plus Jakarta Sans` + `JetBrains Mono`, Tailwind/HTMX/Alpine/Chart.js CDNs, collapsible sidebar), `index.html`, `login.html` (1-Click Demo Admin & Demo Analyst buttons), `register.html`, `dashboard.html`. Verified `GET /`, `GET /login`, and `GET /register` return `200 OK` via `WebRoutesTest`.
+- **Phase 2 Completed (`2026-12-09`):**
+  - **IP Firewall Filter (`com.sentinellog.security.IpFirewallFilter`):** High-priority `OncePerRequestFilter` registered before `UsernamePasswordAuthenticationFilter` in `SecurityConfig` (`@EnableMethodSecurity` enabled). Rejects blocked IPs with `403 Forbidden` and `{"error": "IP blocked by SentinelLog Firewall"}`.
+  - **Ingestion & Detection (`com.sentinellog.controller.LogIngestionController`, `ThreatDetectionService`, `SseNotificationService`):** `POST /api/logs` validates `X-API-KEY` against active `ApiKey` rows (`401` if invalid), persists `ApiLog`, broadcasts via `SseEmitter`, and evaluates dynamic `DetectionRule` thresholds (`BRUTE_FORCE`, `HIGH_LATENCY`, `RATE_SPIKE`) + SQLi signatures to raise and broadcast `SecurityAlert`s.
+  - **Firewall & Rules UI (`FirewallController`, `RulesController`, `firewall.html`, `rules.html`):** HTMX live-searchable IP table with `ADMIN`-only Block/Unblock (`POST /firewall/block`, `POST /firewall/unblock`), live rule threshold/window/toggle updates (`POST /rules/{id}/update`), and `X-API-KEY` generation/revocation (`POST /rules/keys/generate`, `POST /rules/keys/{id}/revoke`) with one-click copy.

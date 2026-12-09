@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: layout('Rules & API Keys', ~{::main})}">
+<body>
+<main class="space-y-8 p-6">
+    <!-- Dynamic Detection Rules -->
+    <section class="space-y-4">
+        <div>
+            <h2 class="text-lg font-semibold text-white">Dynamic Detection Engine</h2>
+            <p class="text-xs text-zinc-400">
+                Adjust alert thresholds and sliding time windows live in the database without restarting the server.
+            </p>
+        </div>
+
+        <div class="grid gap-4 md:grid-cols-3">
+            <div th:each="rule : ${rules}" th:fragment="ruleCard"
+                 th:id="'rule-card-' + ${rule.id}"
+                 class="glass-card rounded-xl p-5">
+                <form hx-post="@{/rules/{id}/update(id=${rule.id})}"
+                      th:attr="hx-post='/rules/' + ${rule.id} + '/update', hx-target='#rule-card-' + ${rule.id}"
+                      hx-swap="outerHTML"
+                      class="space-y-4">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="font-mono text-[11px] font-semibold text-[#6366F1]" th:text="${rule.ruleKey}">BRUTE_FORCE</span>
+                            <h3 class="mt-0.5 text-sm font-semibold text-white" th:text="${rule.name}">Rule Name</h3>
+                        </div>
+                        <label class="inline-flex cursor-pointer items-center gap-1.5">
+                            <input type="checkbox" name="enabled" value="true" th:checked="${rule.enabled}"
+                                   sec:authorize="hasRole('ADMIN')"
+                                   class="h-4 w-4 rounded border-[#27272A] bg-[#09090B] text-[#6366F1] focus:ring-0"/>
+                            <input type="checkbox" th:checked="${rule.enabled}" disabled
+                                   sec:authorize="!hasRole('ADMIN')"
+                                   class="h-4 w-4 rounded border-[#27272A] bg-[#09090B] opacity-50"/>
+                            <span class="font-mono text-[11px]"
+                                  th:classappend="${rule.enabled} ? 'text-[#10B981]' : 'text-zinc-500'"
+                                  th:text="${rule.enabled} ? 'ON' : 'OFF'">ON</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-mono text-[10px] uppercase text-zinc-400">Threshold</label>
+                            <input type="number" name="thresholdValue" min="1" th:value="${rule.thresholdValue}"
+                                   th:readonly="${!#authorization.expression('hasRole(''ADMIN'')')}"
+                                   class="mt-1 w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 font-mono text-xs text-white focus:border-[#6366F1] focus:outline-none"/>
+                        </div>
+                        <div>
+                            <label class="block font-mono text-[10px] uppercase text-zinc-400">Window (sec)</label>
+                            <input type="number" name="windowSeconds" min="1" th:value="${rule.windowSeconds}"
+                                   th:readonly="${!#authorization.expression('hasRole(''ADMIN'')')}"
+                                   class="mt-1 w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 font-mono text-xs text-white focus:border-[#6366F1] focus:outline-none"/>
+                        </div>
+                    </div>
+
+                    <div sec:authorize="hasRole('ADMIN')">
+                        <button type="submit"
+                                class="w-full rounded-lg bg-[#6366F1] py-2 text-xs font-semibold text-white hover:bg-[#5558E6] transition-all">
+                            Save Rule
+                        </button>
+                    </div>
+                    <div sec:authorize="!hasRole('ADMIN')">
+                        <button type="button" disabled title="Admin role required to edit detection rules"
+                                class="w-full cursor-not-allowed rounded-lg border border-[#27272A] bg-zinc-900 py-2 text-xs font-semibold text-zinc-500 opacity-60">
+                            Admin Only
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- API Key Generator -->
+    <section class="space-y-4">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-lg font-semibold text-white">Ingestion API Keys (<span class="font-mono text-[#6366F1]">X-API-KEY</span>)</h2>
+                <p class="text-xs text-zinc-400">
+                    Authenticate <span class="font-mono text-zinc-200">POST /api/logs</span> requests from your microservices.
+                </p>
+            </div>
+
+            <form sec:authorize="hasRole('ADMIN')"
+                  hx-post="/rules/keys/generate"
+                  hx-target="#api-keys-list"
+                  hx-swap="outerHTML"
+                  class="flex items-center gap-2">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <input type="text" name="label" required placeholder="Key label (e.g. Payment Gateway)"
+                       class="w-56 rounded-lg border border-[#27272A] bg-[#121215] px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-[#6366F1] focus:outline-none"/>
+                <button type="submit"
+                        class="rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#5558E6] transition-all">
+                    + Generate Key
+                </button>
+            </form>
+        </div>
+
+        <div id="api-keys-list" th:fragment="apiKeysList" class="glass-card overflow-hidden rounded-xl">
+            <table class="w-full text-left text-sm">
+                <thead class="border-b border-[#27272A] bg-[#09090B]/60 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                <tr>
+                    <th class="px-5 py-3.5">Label</th>
+                    <th class="px-5 py-3.5">API Key</th>
+                    <th class="px-5 py-3.5">Status</th>
+                    <th class="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-[#27272A]">
+                <tr th:each="key : ${apiKeys}" class="hover:bg-zinc-900/40 transition-colors">
+                    <td class="px-5 py-3.5 text-xs font-medium text-white" th:text="${key.label}">Default Key</td>
+                    <td class="px-5 py-3.5">
+                        <div class="flex items-center gap-2">
+                            <code class="rounded bg-[#09090B] px-2.5 py-1 font-mono text-xs text-zinc-300 border border-[#27272A]"
+                                  th:text="${key.keyValue}">sl_live_demo_key_987654321</code>
+                            <button type="button"
+                                    th:attr="onclick='copyApiKey(this, \'' + ${key.keyValue} + '\')'"
+                                    class="rounded border border-[#27272A] bg-zinc-900 px-2 py-1 font-mono text-[10px] text-zinc-300 hover:border-[#6366F1] hover:text-white transition-colors">
+                                Copy
+                            </button>
+                        </div>
+                    </td>
+                    <td class="px-5 py-3.5">
+                        <span th:if="${key.active}"
+                              class="inline-flex rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[11px] text-[#10B981]">
+                            ACTIVE
+                        </span>
+                        <span th:unless="${key.active}"
+                              class="inline-flex rounded-full border border-zinc-700 bg-zinc-800/60 px-2.5 py-0.5 font-mono text-[11px] text-zinc-500">
+                            REVOKED
+                        </span>
+                    </td>
+                    <td class="px-5 py-3.5 text-right">
+                        <form th:if="${key.active}" sec:authorize="hasRole('ADMIN')"
+                              th:attr="hx-post='/rules/keys/' + ${key.id} + '/revoke'"
+                              hx-target="#api-keys-list"
+                              hx-swap="outerHTML"
+                              class="inline-block">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit"
+                                    class="rounded-lg border border-[#F43F5E]/40 bg-[#F43F5E]/15 px-3 py-1 font-mono text-xs font-semibold text-[#F43F5E] hover:bg-[#F43F5E] hover:text-white transition-all">
+                                Revoke
+                            </button>
+                        </form>
+                        <span th:if="${key.active}" sec:authorize="!hasRole('ADMIN')"
+                              class="font-mono text-[11px] text-zinc-500">Admin only</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+    function copyApiKey(btn, value) {
+        navigator.clipboard.writeText(value);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.classList.add('text-[#10B981]', 'border-[#10B981]');
+        setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove('text-[#10B981]', 'border-[#10B981]');
+        }, 1500);
+    }
+</script>
+
+</body>
+</html>
