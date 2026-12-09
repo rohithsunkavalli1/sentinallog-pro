@@ -27,14 +27,14 @@
 
 ```mermaid
 graph TD
-    Client[Client / External API Traffic] -->|HTTP / POST /api/logs| Firewall[IP Firewall Filter (403 Blocklist)]
-    Firewall -->|X-API-KEY Auth Validation| Ingestion[Log Ingestion REST Controller]
-    Ingestion -->|Persists & Evaluates| DB[(H2 / PostgreSQL)]
-    Ingestion -->|Evaluates Thresholds| Detector[Threat Detection Engine]
-    Detector -->|Raises Alerts| DB
-    Detector -->|Broadcasts Telemetry| SSE[SSE Notification Service]
-    SSE -->|Live EventSource| UI[Obsidian Command Center UI / Dashboard]
-    Simulator[Attack Simulator Drawer] -->|Simulates Traffic & Attacks| Ingestion
+    Client["Client / External API Traffic"] -->|"HTTP / POST /api/logs"| Firewall["IP Firewall Filter (403 Blocklist)"]
+    Firewall -->|"X-API-KEY Auth Validation"| Ingestion["Log Ingestion REST Controller"]
+    Ingestion -->|"Persists & Evaluates"| DB[("H2 / PostgreSQL")]
+    Ingestion -->|"Evaluates Thresholds"| Detector["Threat Detection Engine"]
+    Detector -->|"Raises Alerts"| DB
+    Detector -->|"Broadcasts Telemetry"| SSE["SSE Notification Service"]
+    SSE -->|"Live EventSource"| UI["Obsidian Command Center UI / Dashboard"]
+    Simulator["Attack Simulator Drawer"] -->|"Simulates Traffic & Attacks"| Ingestion
 ```
 
 ---
