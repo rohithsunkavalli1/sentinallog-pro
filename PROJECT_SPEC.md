@@ -127,9 +127,9 @@
 - [x] Build interactive **Attack Simulator Drawer** (Normal Traffic, Brute-Force Login Attack, SQLi/Bad Payload, Slow Latency Spike)
 
 ### Phase 4: Tests, Docker & Cloud Deployment
-- [ ] Write unit and integration tests (Security filters, Detection Engine, Ingestion API, Firewall blocking)
-- [ ] Create `Dockerfile` and `docker-compose.yml` (App + PostgreSQL)
-- [ ] Verify production profile build and cloud deployment readiness
+- [x] Write unit and integration tests (Security filters, Detection Engine, Ingestion API, Firewall blocking)
+- [x] Create `Dockerfile` and `docker-compose.yml` (App + PostgreSQL)
+- [x] Verify production profile build and cloud deployment readiness
 
 ---
 
@@ -149,3 +149,7 @@
 - **Phase 3 Completed (`2026-12-09`):**
   - **Command Center (`/dashboard`, `DashboardController`, `dashboard.html`):** Bento-grid KPI cards (Total Requests, Active Security Alerts, Blocked IPs, Avg Response Time), Chart.js dual-series Traffic & Threat Timeline, HTMX alert resolution (`POST /dashboard/alerts/{id}/resolve`), and live `EventSource` SSE feed.
   - **SSE & Simulator (`StreamController`, `SimulatorController`):** `GET /api/stream` (`text/event-stream`) and `POST /api/simulate/{type}` (`normal`, `brute-force`, `latency`, `rate-spike`) wired to an Alpine.js slide-over Attack Simulator Drawer.
+- **Phase 4 Completed (`2026-12-09`):**
+  - **Automated Tests:** Added JUnit 5 integration & unit tests (`SentinelLogIntegrationTest`, `WebRoutesTest`) covering `ThreatDetectionService` (alert generation when dynamic thresholds are exceeded), `IpFirewallFilter` (`403 Forbidden` on blocked IPs), and `POST /api/logs` API key validation (`401` / `201`). Verified via `./mvnw test`.
+  - **Production Dockerfile & Compose:** Created multi-stage `Dockerfile` (Maven builder stage `maven:3.9-eclipse-temurin-21` -> Alpine runtime `eclipse-temurin:21-jre-alpine` supporting `${PORT:8080}`) and `docker-compose.yml` for local PostgreSQL + app orchestration.
+  - **Portfolio Documentation:** Updated `README.md` with project overview, Mermaid architecture diagram, tech stack badges, local setup commands, and demo credentials.
