@@ -83,7 +83,7 @@
             <a th:href="@{/dashboard}"
                th:classappend="${activePage == 'dashboard'} ? 'bg-[#6366F1]/15 text-white border-[#6366F1]/40' : 'text-zinc-400 border-transparent hover:bg-zinc-800/50 hover:text-zinc-100'"
                class="flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-medium transition-all">
-                <svg class="h-5 w-5 shrink-0" :class="${activePage == 'dashboard'} ? 'text-[#6366F1]' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <svg class="h-5 w-5 shrink-0" th:classappend="${activePage == 'dashboard'} ? 'text-[#6366F1]' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
                 </svg>
                 <span x-show="sidebarOpen" class="whitespace-nowrap">Command Center</span>

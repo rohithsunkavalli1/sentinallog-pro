@@ -3,7 +3,176 @@
       th:replace="~{fragments/layout :: layout('Command Center', ~{::main})}">
 <body>
 <main class="space-y-6 p-6" x-data="{ simulatorOpen: false, simStatus: '', simLoading: false, backgroundTraffic: false }"
-      x-init="window.runBackgroundTick()">
+      x-init="$watch('backgroundTraffic', val => {
+          if (val) {
+              window.runBackgroundTick();
+              window.bgTrafficInterval = setInterval(() => window.runBackgroundTick(), 3000);
+          } else {
+              clearInterval(window.bgTrafficInterval);
+          }
+      })">
+    <script>
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content || '';
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+
+        let trafficChart = null;
+
+        window.runBackgroundTick = async () => {
+            try {
+                await fetch('/api/simulate/normal', { method: 'POST' });
+                await window.loadDashboardStats();
+            } catch (e) {
+                // background tick silently continues
+            }
+        };
+
+        window.showSimNotification = (message, type = 'success') => {
+            const existing = document.getElementById('sim-notification');
+            if (existing) existing.remove();
+
+            const banner = document.createElement('div');
+            banner.id = 'sim-notification';
+            banner.className = `mt-4 rounded-lg border p-3 font-mono text-xs ${
+                type === 'success' ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]' : 'border-[#F43F5E]/30 bg-[#F43F5E]/10 text-[#F43F5E]'
+            }`;
+            banner.textContent = message;
+
+            const drawerContent = document.querySelector('.max-w-md');
+            if (drawerContent) {
+                drawerContent.insertBefore(banner, drawerContent.firstElementChild);
+            }
+            setTimeout(() => banner.remove(), 4000);
+        };
+
+        window.runSimulation = async (type, alpineData) => {
+            alpineData.simStatus = 'Running ' + type + ' simulation...';
+            try {
+                const res = await fetch('/api/simulate/' + type, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+
+                const typeLabels = {
+                    'normal': 'Normal User Burst',
+                    'brute-force': 'Brute-Force Login Attack',
+                    'latency': 'API Latency Degradation',
+                    'rate-spike': 'DDoS Rate Spike'
+                };
+                const label = typeLabels[type] || type;
+                window.showSimNotification(`Simulated ${data.requestsSent} ${label} requests — ${data.alertsTriggered} alert(s) triggered!`, data.alertsTriggered > 0 ? 'threat' : 'success');
+
+                alpineData.simStatus = `Sent ${data.requestsSent} requests (${data.alertsTriggered} alerts triggered)`;
+
+                await window.loadDashboardStats();
+            } catch (err) {
+                alpineData.simStatus = 'Simulation failed: ' + err.message;
+                window.showSimNotification('Simulation failed: ' + err.message, 'error');
+            }
+        };
+
+        window.loadDashboardStats = async () => {
+            let data;
+            try {
+                const res = await fetch('/api/dashboard/stats', { headers: csrfHeader ? { [csrfHeader]: csrfToken } : {} });
+                if (!res.ok) return;
+                data = await res.json();
+            } catch (e) {
+                return;
+            }
+
+            document.getElementById('kpi-total-requests').textContent = data.totalRequests || 0;
+            document.getElementById('kpi-open-alerts').textContent = data.openAlerts || 0;
+            document.getElementById('kpi-blocked-ips').textContent = data.blockedCount || 0;
+            document.getElementById('kpi-avg-latency').textContent = data.avgLatencyMs || 0;
+
+            const tbody = document.getElementById('sse-log-body');
+            tbody.innerHTML = '';
+            (data.recentLogs || []).forEach(log => {
+                let badgeClass = 'bg-[#10B981]/15 text-[#10B981]';
+                if (log.statusCode === 429) badgeClass = 'bg-[#F59E0B]/15 text-[#F59E0B]';
+                else if (log.statusCode >= 400) badgeClass = 'bg-[#F43F5E]/15 text-[#F43F5E]';
+
+                const row = document.createElement('tr');
+                row.className = 'bg-[#6366F1]/5 hover:bg-zinc-900/40 transition-colors';
+                row.innerHTML = `
+                    <td class="px-5 py-2.5"><span class="rounded px-2 py-0.5 text-[11px] font-semibold ${badgeClass}">${log.statusCode}</span></td>
+                    <td class="px-5 py-2.5 text-zinc-300">${log.method}</td>
+                    <td class="px-5 py-2.5 text-white">${log.endpoint}</td>
+                    <td class="px-5 py-2.5 text-zinc-300">${log.ipAddress}</td>
+                    <td class="px-5 py-2.5 ${log.responseTimeMs > 1500 ? 'text-[#F59E0B] font-semibold' : 'text-zinc-400'}">${log.responseTimeMs}ms</td>
+                    <td class="px-5 py-2.5 max-w-xs truncate text-zinc-400">${log.payloadSummary || ''}</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            const feed = document.getElementById('alerts-feed');
+            const noAlerts = document.getElementById('no-alerts-msg');
+            if (noAlerts) noAlerts.remove();
+            feed.innerHTML = '';
+            (data.recentAlerts || []).forEach(alert => {
+                const card = document.createElement('div');
+                card.id = 'alert-card-' + alert.id;
+                card.className = 'rounded-lg border border-[#F43F5E]/40 bg-[#F43F5E]/15 p-3';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-[11px] font-semibold text-[#F43F5E]">${alert.alertType}</span>
+                        <span class="font-mono text-[10px] text-zinc-400">NEW</span>
+                    </div>
+                    <p class="mt-1 font-mono text-[11px] text-white">${alert.ipAddress}</p>
+                    <p class="mt-0.5 text-xs text-zinc-300">${alert.message}</p>
+                `;
+                feed.prepend(card);
+            });
+
+            const ctx = document.getElementById('trafficChart').getContext('2d');
+            const chartData = {
+                labels: data.chartLabels || [],
+                datasets: [
+                    {
+                        label: 'Normal Requests',
+                        data: data.normalCounts || [],
+                        borderColor: '#10B981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                        tension: 0.35,
+                        fill: true
+                    },
+                    {
+                        label: 'Threat Events',
+                        data: data.threatCounts || [],
+                        borderColor: '#F43F5E',
+                        backgroundColor: 'rgba(244, 63, 94, 0.12)',
+                        tension: 0.35,
+                        fill: true
+                    }
+                ]
+            };
+
+            if (!trafficChart) {
+                trafficChart = new Chart(ctx, {
+                    type: 'line',
+                    data: chartData,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { labels: { color: '#A1A1AA', font: { family: 'JetBrains Mono', size: 11 } } }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#71717A', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: '#27272A' } },
+                            y: { beginAtZero: true, ticks: { color: '#71717A', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: '#27272A' } }
+                        }
+                    }
+                });
+            } else {
+                trafficChart.data.labels = chartData.labels;
+                trafficChart.data.datasets[0].data = chartData.datasets[0].data;
+                trafficChart.data.datasets[1].data = chartData.datasets[1].data;
+                trafficChart.update();
+            }
+        };
+    </script>
     <!-- Top Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -218,190 +387,16 @@
 </main>
 
 <script>
-    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content || '';
-    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+    window.loadDashboardStats();
 
-let trafficChart = null;
-
-window.runBackgroundTick = async () => {
-    if (window.bgTrafficInterval) clearInterval(window.bgTrafficInterval);
-    window.bgTrafficInterval = setInterval(async () => {
-        try {
-            await fetch('/api/simulate/normal', { method: 'POST' });
-            await loadDashboardStats();
-        } catch (e) {
-            // background tick silently continues
-        }
-    }, 3000);
-};
-
-async function loadDashboardStats() {
-        let data;
-        try {
-            const res = await fetch('/api/dashboard/stats', { headers: csrfHeader ? { [csrfHeader]: csrfToken } : {} });
-            if (!res.ok) return;
-            data = await res.json();
-        } catch (e) {
-            return;
-        }
-
-        // Update KPI cards
-        document.getElementById('kpi-total-requests').textContent = data.totalRequests || 0;
-        document.getElementById('kpi-open-alerts').textContent = data.openAlerts || 0;
-        document.getElementById('kpi-blocked-ips').textContent = data.blockedCount || 0;
-        document.getElementById('kpi-avg-latency').textContent = data.avgLatencyMs || 0;
-
-        // Refresh Recent Logs table
-        const tbody = document.getElementById('sse-log-body');
-        tbody.innerHTML = '';
-        (data.recentLogs || []).forEach(log => {
-            let badgeClass = 'bg-[#10B981]/15 text-[#10B981]';
-            if (log.statusCode === 429) badgeClass = 'bg-[#F59E0B]/15 text-[#F59E0B]';
-            else if (log.statusCode >= 400) badgeClass = 'bg-[#F43F5E]/15 text-[#F43F5E]';
-
-            const row = document.createElement('tr');
-            row.className = 'bg-[#6366F1]/5 hover:bg-zinc-900/40 transition-colors';
-            row.innerHTML = `
-                <td class="px-5 py-2.5"><span class="rounded px-2 py-0.5 text-[11px] font-semibold ${badgeClass}">${log.statusCode}</span></td>
-                <td class="px-5 py-2.5 text-zinc-300">${log.method}</td>
-                <td class="px-5 py-2.5 text-white">${log.endpoint}</td>
-                <td class="px-5 py-2.5 text-zinc-300">${log.ipAddress}</td>
-                <td class="px-5 py-2.5 ${log.responseTimeMs > 1500 ? 'text-[#F59E0B] font-semibold' : 'text-zinc-400'}">${log.responseTimeMs}ms</td>
-                <td class="px-5 py-2.5 max-w-xs truncate text-zinc-400">${log.payloadSummary || ''}</td>
-            `;
-            tbody.appendChild(row);
-        });
-
-        // Refresh Active Alerts feed
-        const feed = document.getElementById('alerts-feed');
-        const noAlerts = document.getElementById('no-alerts-msg');
-        if (noAlerts) noAlerts.remove();
-        feed.innerHTML = '';
-        (data.recentAlerts || []).forEach(alert => {
-            const card = document.createElement('div');
-            card.id = 'alert-card-' + alert.id;
-            card.className = 'rounded-lg border border-[#F43F5E]/40 bg-[#F43F5E]/15 p-3';
-            card.innerHTML = `
-                <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono text-[11px] font-semibold text-[#F43F5E]">${alert.alertType}</span>
-                    <span class="font-mono text-[10px] text-zinc-400">NEW</span>
-                </div>
-                <p class="mt-1 font-mono text-[11px] text-white">${alert.ipAddress}</p>
-                <p class="mt-0.5 text-xs text-zinc-300">${alert.message}</p>
-            `;
-            feed.prepend(card);
-        });
-
-        // Initialize or update Chart.js
-        const ctx = document.getElementById('trafficChart').getContext('2d');
-        const chartData = {
-            labels: data.chartLabels || [],
-            datasets: [
-                {
-                    label: 'Normal Requests',
-                    data: data.normalCounts || [],
-                    borderColor: '#10B981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                    tension: 0.35,
-                    fill: true
-                },
-                {
-                    label: 'Threat Events',
-                    data: data.threatCounts || [],
-                    borderColor: '#F43F5E',
-                    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-                    tension: 0.35,
-                    fill: true
-                }
-            ]
-        };
-
-        if (!trafficChart) {
-            trafficChart = new Chart(ctx, {
-                type: 'line',
-                data: chartData,
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { labels: { color: '#A1A1AA', font: { family: 'JetBrains Mono', size: 11 } } }
-                    },
-                    scales: {
-                        x: { ticks: { color: '#71717A', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: '#27272A' } },
-                        y: { beginAtZero: true, ticks: { color: '#71717A', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: '#27272A' } }
-                    }
-                }
-            });
-        } else {
-            trafficChart.data.labels = chartData.labels;
-            trafficChart.data.datasets[0].data = chartData.datasets[0].data;
-            trafficChart.data.datasets[1].data = chartData.datasets[1].data;
-            trafficChart.update();
-        }
-    }
-
-    // Real-Time SSE Connection
     const eventSource = new EventSource('/api/stream');
     eventSource.addEventListener('log', (event) => {
         const log = JSON.parse(event.data);
-        loadDashboardStats();
+        window.loadDashboardStats();
     });
 
     eventSource.addEventListener('alert', (event) => {
-        loadDashboardStats();
-    });
-
-    // Show notification banner in drawer
-    function showSimNotification(message, type = 'success') {
-        const existing = document.getElementById('sim-notification');
-        if (existing) existing.remove();
-
-        const banner = document.createElement('div');
-        banner.id = 'sim-notification';
-        banner.className = `mt-4 rounded-lg border p-3 font-mono text-xs ${
-            type === 'success' ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]' : 'border-[#F43F5E]/30 bg-[#F43F5E]/10 text-[#F43F5E]'
-        }`;
-        banner.textContent = message;
-
-        const drawerContent = document.querySelector('.max-w-md');
-        if (drawerContent) {
-            drawerContent.insertBefore(banner, drawerContent.firstElementChild);
-        }
-        setTimeout(() => banner.remove(), 4000);
-    }
-
-    async function runSimulation(type, alpineData) {
-        alpineData.simStatus = 'Running ' + type + ' simulation...';
-        try {
-            const res = await fetch('/api/simulate/' + type, {
-                method: 'POST',
-                headers: { 'X-CSRF-TOKEN': csrfToken }
-            });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const data = await res.json();
-
-            const typeLabels = {
-                'normal': 'Normal User Burst',
-                'brute-force': 'Brute-Force Login Attack',
-                'latency': 'API Latency Degradation',
-                'rate-spike': 'DDoS Rate Spike'
-            };
-            const label = typeLabels[type] || type;
-            showSimNotification(`Simulated ${data.requestsSent} ${label} requests — ${data.alertsTriggered} alert(s) triggered!`, data.alertsTriggered > 0 ? 'threat' : 'success');
-
-            alpineData.simStatus = `Sent ${data.requestsSent} requests (${data.alertsTriggered} alerts triggered)`;
-
-            // Refresh dashboard stats immediately after simulation
-            await loadDashboardStats();
-        } catch (err) {
-            alpineData.simStatus = 'Simulation failed: ' + err.message;
-            showSimNotification('Simulation failed: ' + err.message, 'error');
-        }
-    }
-
-    // Initialize chart on load
-    document.addEventListener('DOMContentLoaded', () => {
-        loadDashboardStats();
+        window.loadDashboardStats();
     });
 </script>
 
