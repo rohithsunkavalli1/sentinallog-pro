@@ -73,9 +73,9 @@ public class DataSeeder implements CommandLineRunner {
     private void seedDetectionRules() {
         if (detectionRuleRepository.count() == 0) {
             detectionRuleRepository.saveAll(List.of(
-                    new DetectionRule("BRUTE_FORCE", "Brute Force (>5 failed 401/403 in 60s)", 5, 60, true),
-                    new DetectionRule("HIGH_LATENCY", "High Latency (>1500ms)", 1500, 60, true),
-                    new DetectionRule("RATE_SPIKE", "Rate Spike (>20 requests in 10s)", 20, 10, true)
+                    new DetectionRule("BRUTE_FORCE", "Brute-Force Login Shield", 5, 60, true),
+                    new DetectionRule("HIGH_LATENCY", "High Latency Anomaly", 1500, 60, true),
+                    new DetectionRule("RATE_SPIKE", "Rate Spike Detection", 20, 10, true)
             ));
         }
     }

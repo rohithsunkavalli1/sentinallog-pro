@@ -15,9 +15,11 @@
         <div class="grid gap-4 md:grid-cols-3">
             <div th:each="rule : ${rules}" th:fragment="ruleCard"
                  th:id="'rule-card-' + ${rule.id}"
-                 class="glass-card rounded-xl p-5">
-                <form hx-post="@{/rules/{id}/update(id=${rule.id})}"
-                      th:attr="hx-post='/rules/' + ${rule.id} + '/update', hx-target='#rule-card-' + ${rule.id}"
+                 class="glass-card rounded-xl p-5 relative">
+                <div class="absolute top-4 right-4" th:if="${param.saved != null}">
+                    <span class="rounded bg-[#10B981]/20 px-2 py-0.5 font-mono text-[10px] text-[#10B981]">Saved ✓</span>
+                </div>
+                <form th:attr="hx-post='/rules/' + ${rule.id} + '/update', hx-target='#rule-card-' + ${rule.id}"
                       hx-swap="outerHTML"
                       class="space-y-4">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
@@ -26,6 +28,10 @@
                         <div>
                             <span class="font-mono text-[11px] font-semibold text-[#6366F1]" th:text="${rule.ruleKey}">BRUTE_FORCE</span>
                             <h3 class="mt-0.5 text-sm font-semibold text-white" th:text="${rule.name}">Rule Name</h3>
+                            <p class="mt-0.5 text-[11px] text-zinc-400 font-mono"
+                               th:text="${rule.ruleKey == 'BRUTE_FORCE' ? 'Threshold: ' + rule.thresholdValue + ' failed auth in ' + rule.windowSeconds + 's' : (rule.ruleKey == 'HIGH_LATENCY' ? 'Threshold: >' + rule.thresholdValue + 'ms latency' : 'Threshold: ' + rule.thresholdValue + ' requests in ' + rule.windowSeconds + 's')}">
+                                Active threshold summary
+                            </p>
                         </div>
                         <label class="inline-flex cursor-pointer items-center gap-1.5">
                             <input type="checkbox" name="enabled" value="true" th:checked="${rule.enabled}"
@@ -72,7 +78,7 @@
         </div>
     </section>
 
-    <!-- API Key Generator -->
+    <!-- Ingestion API Keys -->
     <section class="space-y-4">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -149,6 +155,59 @@
                 </tr>
                 </tbody>
             </table>
+        </div>
+    </section>
+
+    <!-- Compact Interactive API Tester Box -->
+    <section class="glass-card rounded-xl p-5 space-y-4" x-data="{ testKey: 'sl_live_demo_key_987654321', testEndpoint: '/api/v1/payments/charge', testMethod: 'POST', testIp: '203.0.113.88', testStatus: 200, testLatency: 145, testPayload: '{\&quot;amount\&quot;: 150.00, \&quot;currency\&quot;: \&quot;USD\&quot;}', testResponse: '' }">
+        <div>
+            <h2 class="text-base font-semibold text-white">Test Ingestion Endpoint (<span class="font-mono text-[#10B981]">POST /api/logs</span>)</h2>
+            <p class="text-xs text-zinc-400">Send an interactive test request to verify API Key authentication and threat detection live.</p>
+        </div>
+
+        <div class="grid gap-4 md:grid-cols-3">
+            <div>
+                <label class="block font-mono text-[10px] uppercase text-zinc-400">X-API-KEY Header</label>
+                <input type="text" x-model="testKey" class="mt-1 w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 font-mono text-xs text-white focus:border-[#6366F1] focus:outline-none"/>
+            </div>
+            <div>
+                <label class="block font-mono text-[10px] uppercase text-zinc-400">Endpoint & Method</label>
+                <div class="mt-1 flex gap-2">
+                    <select x-model="testMethod" class="rounded-lg border border-[#27272A] bg-[#09090B] px-2 py-1.5 font-mono text-xs text-white focus:outline-none">
+                        <option value="POST">POST</option>
+                        <option value="GET">GET</option>
+                        <option value="PUT">PUT</option>
+                    </select>
+                    <input type="text" x-model="testEndpoint" class="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 font-mono text-xs text-white focus:border-[#6366F1] focus:outline-none"/>
+                </div>
+            </div>
+            <div>
+                <label class="block font-mono text-[10px] uppercase text-zinc-400">Client IP Address</label>
+                <input type="text" x-model="testIp" class="mt-1 w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 font-mono text-xs text-white focus:border-[#6366F1] focus:outline-none"/>
+            </div>
+        </div>
+
+        <div>
+            <label class="block font-mono text-[10px] uppercase text-zinc-400">Payload Summary</label>
+            <input type="text" x-model="testPayload" class="mt-1 w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 font-mono text-xs text-white focus:border-[#6366F1] focus:outline-none"/>
+        </div>
+
+        <div class="flex items-center justify-between gap-4 pt-2">
+            <button type="button" @click="
+                testResponse = 'Sending request...';
+                fetch('/api/logs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-API-KEY': testKey },
+                    body: JSON.stringify({ endpoint: testEndpoint, method: testMethod, ipAddress: testIp, statusCode: parseInt(testStatus), responseTimeMs: parseInt(testLatency), payloadSummary: testPayload })
+                }).then(async r => {
+                    const text = await r.text();
+                    testResponse = `HTTP ${r.status} ${r.statusText}\n${text}`;
+                }).catch(e => { testResponse = 'Error: ' + e.message; });
+            " class="rounded-lg bg-[#10B981] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0EA5E9] transition-all">
+                Send Live POST /api/logs
+            </button>
+
+            <pre x-show="testResponse" class="flex-1 rounded-lg border border-[#27272A] bg-[#09090B] p-2.5 font-mono text-xs text-zinc-300 overflow-x-auto max-h-24" x-text="testResponse"></pre>
         </div>
     </section>
 </main>

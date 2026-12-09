@@ -2,7 +2,16 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: layout('Command Center', ~{::main})}">
 <body>
-<main class="space-y-6 p-6" x-data="{ simulatorOpen: false, simStatus: '', simLoading: false }">
+<main class="space-y-6 p-6" x-data="{ simulatorOpen: false, simStatus: '', simLoading: false, backgroundTraffic: false }"
+      x-init="$watch('backgroundTraffic', val => {
+          if (val) {
+              window.bgTrafficInterval = setInterval(() => {
+                  fetch('/api/simulate/normal', { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } }).catch(e => {});
+              }, 3000);
+          } else {
+              clearInterval(window.bgTrafficInterval);
+          }
+      })">
     <!-- Top Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -163,6 +172,17 @@
             </div>
 
             <div class="mt-6 flex-1 space-y-3">
+                <!-- Background Traffic Toggle -->
+                <div class="rounded-xl border border-[#27272A] bg-[#09090B] p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-sm font-semibold text-white">Live Background Traffic</span>
+                        <p class="text-xs text-zinc-400">Sends 1 random API request every 3s.</p>
+                    </div>
+                    <label class="relative inline-flex cursor-pointer items-center">
+                        <input type="checkbox" x-model="backgroundTraffic" class="peer sr-only">
+                        <div class="peer h-6 w-11 rounded-full bg-zinc-800 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-[#10B981] peer-checked:after:translate-x-full peer-focus:outline-none"></div>
+                    </label>
+                </div>
                 <button type="button" @click="runSimulation('normal', $data)"
                         class="w-full rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 p-4 text-left hover:bg-[#10B981]/20 transition-all">
                     <div class="flex items-center justify-between">

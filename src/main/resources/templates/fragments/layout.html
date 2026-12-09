@@ -139,7 +139,11 @@
                 </span>
             </div>
 
-            <div class="flex items-center gap-4">
+            <div class="flex items-center gap-4" x-data="{ selfTelemetry: true }">
+                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#27272A] bg-[#121215] px-3 py-1 font-mono text-xs">
+                    <input type="checkbox" x-model="selfTelemetry" class="h-3.5 w-3.5 rounded border-[#27272A] bg-[#09090B] text-[#6366F1] focus:ring-0" />
+                    <span class="text-zinc-300" x-text="selfTelemetry ? 'Self-Telemetry ON' : 'Self-Telemetry OFF'">Self-Telemetry ON</span>
+                </label>
                 <span class="hidden sm:inline-block font-mono text-xs text-zinc-400">
                     ENV: <span class="text-zinc-200">SENTINEL-CORE</span>
                 </span>

@@ -35,7 +35,7 @@ public class RulesController {
     @GetMapping
     public String rulesPage(Model model) {
         model.addAttribute("activePage", "rules");
-        model.addAttribute("rules", detectionRuleRepository.findAll());
+        model.addAttribute("rules", detectionRuleRepository.findAllByOrderByIdAsc());
         model.addAttribute("apiKeys", sortedKeys());
         return "rules";
     }
@@ -55,7 +55,7 @@ public class RulesController {
         DetectionRule saved = detectionRuleRepository.save(rule);
 
         model.addAttribute("rule", saved);
-        return "rules :: ruleCard";
+        return "rules :: ruleCard(saved=true)";
     }
 
     @PostMapping("/keys/generate")

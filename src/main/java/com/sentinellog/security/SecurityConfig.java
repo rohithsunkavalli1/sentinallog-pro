@@ -56,7 +56,7 @@ public class SecurityConfig {
                         .permitAll()
                 )
                 .csrf(csrf -> csrf
-                        .ignoringRequestMatchers("/api/logs/**", "/h2-console/**")
+                        .ignoringRequestMatchers("/api/**", "/h2-console/**")
                 )
                 .headers(headers -> headers
                         .frameOptions(frame -> frame.sameOrigin())
