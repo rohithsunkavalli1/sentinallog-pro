@@ -13,9 +13,10 @@
         </div>
 
         <div class="grid gap-4 md:grid-cols-3">
-            <div th:each="rule : ${rules}" th:fragment="ruleCard"
-                 th:id="'rule-card-' + ${rule.id}"
-                 class="rule-card glass-card rounded-xl p-5 relative">
+            <th:block th:each="rule : ${rules}">
+                <div th:fragment="ruleCard"
+                     th:id="'rule-card-' + ${rule.id}"
+                     class="rule-card glass-card rounded-xl p-5 relative">
                 <div class="absolute top-4 right-4" th:if="${param.saved != null}">
                     <span class="rounded bg-[#10B981]/20 px-2 py-0.5 font-mono text-[10px] text-[#10B981]">Saved ✓</span>
                 </div>
@@ -75,6 +76,7 @@
                     </div>
                 </form>
             </div>
+            </th:block>
         </div>
     </section>
 

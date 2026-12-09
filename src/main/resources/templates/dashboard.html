@@ -3,15 +3,7 @@
       th:replace="~{fragments/layout :: layout('Command Center', ~{::main})}">
 <body>
 <main class="space-y-6 p-6" x-data="{ simulatorOpen: false, simStatus: '', simLoading: false, backgroundTraffic: false }"
-      x-init="$watch('backgroundTraffic', val => {
-          if (val) {
-              window.bgTrafficInterval = setInterval(() => {
-                  fetch('/api/simulate/normal', { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } }).catch(e => {});
-              }, 3000);
-          } else {
-              clearInterval(window.bgTrafficInterval);
-          }
-      })">
+      x-init="window.runBackgroundTick()">
     <!-- Top Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -229,11 +221,29 @@
     const csrfToken = document.querySelector('meta[name="_csrf"]')?.content || '';
     const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
 
-    let trafficChart = null;
+let trafficChart = null;
 
-    async function loadDashboardStats() {
-        const res = await fetch('/api/dashboard/stats', { headers: csrfHeader ? { [csrfHeader]: csrfToken } : {} });
-        const data = await res.json();
+window.runBackgroundTick = async () => {
+    if (window.bgTrafficInterval) clearInterval(window.bgTrafficInterval);
+    window.bgTrafficInterval = setInterval(async () => {
+        try {
+            await fetch('/api/simulate/normal', { method: 'POST' });
+            await loadDashboardStats();
+        } catch (e) {
+            // background tick silently continues
+        }
+    }, 3000);
+};
+
+async function loadDashboardStats() {
+        let data;
+        try {
+            const res = await fetch('/api/dashboard/stats', { headers: csrfHeader ? { [csrfHeader]: csrfToken } : {} });
+            if (!res.ok) return;
+            data = await res.json();
+        } catch (e) {
+            return;
+        }
 
         // Update KPI cards
         document.getElementById('kpi-total-requests').textContent = data.totalRequests || 0;
@@ -367,6 +377,7 @@
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': csrfToken }
             });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
 
             const typeLabels = {
