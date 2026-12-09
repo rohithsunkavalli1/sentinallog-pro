@@ -121,10 +121,10 @@
 - [x] Build `/rules` page with live threshold sliders/forms and `X-API-KEY` generator/management
 
 ### Phase 3: Dashboard, SSE & Simulator
-- [ ] Implement SSE emitter service (`SseEmitter` registry) broadcasting live logs, alerts, and KPI updates
-- [ ] Build `/dashboard` Command Center with KPI bento cards and live SSE log feed
-- [ ] Integrate Chart.js Traffic & Threat Timeline with real-time updates
-- [ ] Build interactive **Attack Simulator Drawer** (Normal Traffic, Brute-Force Login Attack, SQLi/Bad Payload, Slow Latency Spike)
+- [x] Implement SSE emitter service (`SseEmitter` registry) broadcasting live logs, alerts, and KPI updates
+- [x] Build `/dashboard` Command Center with KPI bento cards and live SSE log feed
+- [x] Integrate Chart.js Traffic & Threat Timeline with real-time updates
+- [x] Build interactive **Attack Simulator Drawer** (Normal Traffic, Brute-Force Login Attack, SQLi/Bad Payload, Slow Latency Spike)
 
 ### Phase 4: Tests, Docker & Cloud Deployment
 - [ ] Write unit and integration tests (Security filters, Detection Engine, Ingestion API, Firewall blocking)
@@ -146,3 +146,6 @@
   - **IP Firewall Filter (`com.sentinellog.security.IpFirewallFilter`):** High-priority `OncePerRequestFilter` registered before `UsernamePasswordAuthenticationFilter` in `SecurityConfig` (`@EnableMethodSecurity` enabled). Rejects blocked IPs with `403 Forbidden` and `{"error": "IP blocked by SentinelLog Firewall"}`.
   - **Ingestion & Detection (`com.sentinellog.controller.LogIngestionController`, `ThreatDetectionService`, `SseNotificationService`):** `POST /api/logs` validates `X-API-KEY` against active `ApiKey` rows (`401` if invalid), persists `ApiLog`, broadcasts via `SseEmitter`, and evaluates dynamic `DetectionRule` thresholds (`BRUTE_FORCE`, `HIGH_LATENCY`, `RATE_SPIKE`) + SQLi signatures to raise and broadcast `SecurityAlert`s.
   - **Firewall & Rules UI (`FirewallController`, `RulesController`, `firewall.html`, `rules.html`):** HTMX live-searchable IP table with `ADMIN`-only Block/Unblock (`POST /firewall/block`, `POST /firewall/unblock`), live rule threshold/window/toggle updates (`POST /rules/{id}/update`), and `X-API-KEY` generation/revocation (`POST /rules/keys/generate`, `POST /rules/keys/{id}/revoke`) with one-click copy.
+- **Phase 3 Completed (`2026-12-09`):**
+  - **Command Center (`/dashboard`, `DashboardController`, `dashboard.html`):** Bento-grid KPI cards (Total Requests, Active Security Alerts, Blocked IPs, Avg Response Time), Chart.js dual-series Traffic & Threat Timeline, HTMX alert resolution (`POST /dashboard/alerts/{id}/resolve`), and live `EventSource` SSE feed.
+  - **SSE & Simulator (`StreamController`, `SimulatorController`):** `GET /api/stream` (`text/event-stream`) and `POST /api/simulate/{type}` (`normal`, `brute-force`, `latency`, `rate-spike`) wired to an Alpine.js slide-over Attack Simulator Drawer.

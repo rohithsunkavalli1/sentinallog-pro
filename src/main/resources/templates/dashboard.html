@@ -2,33 +2,323 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: layout('Command Center', ~{::main})}">
 <body>
-<main class="space-y-6 p-6">
-    <!-- KPI Bento Preview -->
-    <div class="grid gap-4 sm:grid-cols-3">
-        <div class="glass-card rounded-xl p-5">
-            <p class="text-xs font-medium text-zinc-400">Seeded API Requests</p>
-            <p class="mt-2 font-mono text-3xl font-bold text-white" th:text="${totalRequests}">15</p>
-            <p class="mt-1 font-mono text-xs text-[#10B981]">H2 local persistence active</p>
+<main class="space-y-6 p-6" x-data="{ simulatorOpen: false, simStatus: '', simLoading: false }">
+    <!-- Top Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-lg font-semibold text-white">Security Command Center</h2>
+            <p class="text-xs text-zinc-400">Live SSE telemetry stream, threat detection alerts, and traffic analytics.</p>
         </div>
-        <div class="glass-card rounded-xl p-5">
-            <p class="text-xs font-medium text-zinc-400">Open Security Alerts</p>
-            <p class="mt-2 font-mono text-3xl font-bold text-[#F43F5E]" th:text="${openAlerts}">2</p>
-            <p class="mt-1 font-mono text-xs text-zinc-400">Requires triage</p>
+        <button type="button" @click="simulatorOpen = true"
+                class="inline-flex items-center gap-2 rounded-xl bg-[#6366F1] px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-[#6366F1]/25 hover:bg-[#5558E6] transition-all">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            Simulate Traffic
+        </button>
+    </div>
+
+    <!-- Top KPI Bento Cards -->
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="glass-card rounded-xl p-5 shadow-lg shadow-black/20">
+            <p class="text-xs font-medium text-zinc-400">Total Requests</p>
+            <p id="kpi-total-requests" class="mt-2 font-mono text-3xl font-bold text-white" th:text="${totalRequests}">0</p>
+            <p class="mt-1 font-mono text-[11px] text-[#10B981]">Live SSE synchronized</p>
         </div>
-        <div class="glass-card rounded-xl p-5">
-            <p class="text-xs font-medium text-zinc-400">Active Detection Rules</p>
-            <p class="mt-2 font-mono text-3xl font-bold text-[#6366F1]" th:text="${activeRules}">3</p>
-            <p class="mt-1 font-mono text-xs text-zinc-400">Brute Force, Latency, Rate Spike</p>
+
+        <div class="glass-card rounded-xl p-5 shadow-lg shadow-[#F43F5E]/5">
+            <p class="text-xs font-medium text-zinc-400">Active Security Alerts</p>
+            <p id="kpi-open-alerts" class="mt-2 font-mono text-3xl font-bold text-[#F43F5E]" th:text="${openAlerts}">0</p>
+            <p class="mt-1 font-mono text-[11px] text-zinc-400">Unresolved threats</p>
+        </div>
+
+        <div class="glass-card rounded-xl p-5 shadow-lg shadow-[#F59E0B]/5">
+            <p class="text-xs font-medium text-zinc-400">Blocked IPs</p>
+            <p id="kpi-blocked-ips" class="mt-2 font-mono text-3xl font-bold text-[#F59E0B]" th:text="${blockedCount}">0</p>
+            <p class="mt-1 font-mono text-[11px] text-zinc-400">Edge 403 enforced</p>
+        </div>
+
+        <div class="glass-card rounded-xl p-5 shadow-lg shadow-[#6366F1]/5">
+            <p class="text-xs font-medium text-zinc-400">Avg Response Time</p>
+            <p class="mt-2 font-mono text-3xl font-bold text-[#6366F1]">
+                <span id="kpi-avg-latency" th:text="${avgLatencyMs}">0</span><span class="text-base font-normal text-zinc-400">ms</span>
+            </p>
+            <p class="mt-1 font-mono text-[11px] text-zinc-400">Across ingested APIs</p>
         </div>
     </div>
 
-    <div class="glass-card rounded-xl p-6">
-        <h2 class="text-base font-semibold text-white">Phase 1 Core Initialized</h2>
-        <p class="mt-2 text-sm text-zinc-400">
-            Authentication, JPA entities, and obsidian UI shell are live. Real-time SSE log streaming, Chart.js timelines,
-            the Attack Simulator Drawer, IP Firewall, and Dynamic Rule Engine will be wired in Phases 2 &amp; 3.
-        </p>
+    <!-- Chart.js + Active Alerts Bento Row -->
+    <div class="grid gap-6 lg:grid-cols-3">
+        <!-- Chart.js Traffic & Threat Timeline -->
+        <div class="glass-card rounded-xl p-5 lg:col-span-2">
+            <div class="mb-4 flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-semibold text-white">Traffic &amp; Threat Timeline</h3>
+                    <p class="text-xs text-zinc-400">Normal Requests vs. Threat Events</p>
+                </div>
+                <span class="rounded-full border border-[#27272A] bg-[#09090B] px-2.5 py-1 font-mono text-[10px] text-zinc-400">LIVE</span>
+            </div>
+            <div class="h-64">
+                <canvas id="trafficChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Active Security Alerts -->
+        <div class="glass-card flex flex-col rounded-xl p-5">
+            <div class="mb-4 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-white">Active Security Alerts</h3>
+                <span class="font-mono text-[11px] text-[#F43F5E]">SSE LIVE</span>
+            </div>
+            <div id="alerts-feed" class="flex-1 space-y-2.5 overflow-y-auto max-h-64 pr-1">
+                <div th:if="${#lists.isEmpty(recentAlerts)}" id="no-alerts-msg"
+                     class="rounded-lg border border-[#27272A] bg-[#09090B]/60 p-4 text-center font-mono text-xs text-zinc-500">
+                    No active alerts. System nominal.
+                </div>
+                <div th:each="alert : ${recentAlerts}"
+                     th:id="'alert-card-' + ${alert.id}"
+                     class="rounded-lg border border-[#F43F5E]/30 bg-[#F43F5E]/10 p-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-[11px] font-semibold text-[#F43F5E]" th:text="${alert.alertType}">BRUTE_FORCE</span>
+                        <button type="button"
+                                th:attr="hx-post='/dashboard/alerts/' + ${alert.id} + '/resolve', hx-target='#alert-card-' + ${alert.id}"
+                                hx-swap="outerHTML"
+                                th:headers="|{&quot;X-CSRF-TOKEN&quot;: &quot;${_csrf.token}&quot;}|"
+                                class="rounded border border-[#27272A] bg-[#09090B] px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:border-[#10B981] hover:text-[#10B981] transition-colors">
+                            Resolve
+                        </button>
+                    </div>
+                    <p class="mt-1 font-mono text-[11px] text-white" th:text="${alert.ipAddress}">185.220.101.45</p>
+                    <p class="mt-0.5 text-xs text-zinc-300" th:text="${alert.message}">Alert message</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Real-Time SSE Log Feed -->
+    <div class="glass-card overflow-hidden rounded-xl">
+        <div class="flex items-center justify-between border-b border-[#27272A] px-5 py-3.5">
+            <div class="flex items-center gap-2.5">
+                <span class="h-2 w-2 rounded-full bg-[#10B981] animate-pulse"></span>
+                <h3 class="text-sm font-semibold text-white">Real-Time API Log Stream</h3>
+            </div>
+            <span class="font-mono text-[11px] text-zinc-400">EventSource: /api/stream</span>
+        </div>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="sticky top-0 border-b border-[#27272A] bg-[#09090B] font-mono text-[11px] uppercase text-zinc-400">
+                <tr>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3">Method</th>
+                    <th class="px-5 py-3">Endpoint</th>
+                    <th class="px-5 py-3">IP Address</th>
+                    <th class="px-5 py-3">Latency</th>
+                    <th class="px-5 py-3">Payload</th>
+                </tr>
+                </thead>
+                <tbody id="sse-log-body" class="divide-y divide-[#27272A] font-mono">
+                <tr th:each="log : ${recentLogs}" class="hover:bg-zinc-900/40 transition-colors">
+                    <td class="px-5 py-2.5">
+                        <span th:if="${log.statusCode < 300}"
+                              class="rounded bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#10B981]"
+                              th:text="${log.statusCode}">200</span>
+                        <span th:if="${log.statusCode >= 300 and log.statusCode < 400}"
+                              class="rounded bg-[#6366F1]/15 px-2 py-0.5 text-[11px] font-semibold text-[#6366F1]"
+                              th:text="${log.statusCode}">302</span>
+                        <span th:if="${log.statusCode == 429}"
+                              class="rounded bg-[#F59E0B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#F59E0B]"
+                              th:text="${log.statusCode}">429</span>
+                        <span th:if="${log.statusCode >= 400 and log.statusCode != 429}"
+                              class="rounded bg-[#F43F5E]/15 px-2 py-0.5 text-[11px] font-semibold text-[#F43F5E]"
+                              th:text="${log.statusCode}">401</span>
+                    </td>
+                    <td class="px-5 py-2.5 text-zinc-300" th:text="${log.method}">GET</td>
+                    <td class="px-5 py-2.5 text-white" th:text="${log.endpoint}">/api/v1/users</td>
+                    <td class="px-5 py-2.5 text-zinc-300" th:text="${log.ipAddress}">192.168.10.24</td>
+                    <td class="px-5 py-2.5"
+                        th:classappend="${log.responseTimeMs > 1500} ? 'text-[#F59E0B] font-semibold' : 'text-zinc-400'"
+                        th:text="${log.responseTimeMs} + 'ms'">42ms</td>
+                    <td class="px-5 py-2.5 max-w-xs truncate text-zinc-400" th:text="${log.payloadSummary}">ok=true</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Interactive Attack Simulator Slide-Over Drawer -->
+    <div x-show="simulatorOpen" x-transition.opacity
+         class="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm"
+         style="display: none;">
+        <div @click.away="simulatorOpen = false"
+             class="flex h-full w-full max-w-md flex-col border-l border-[#27272A] bg-[#121215] p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-[#27272A] pb-4">
+                <div>
+                    <h3 class="text-base font-semibold text-white">Attack Simulator</h3>
+                    <p class="text-xs text-zinc-400">Trigger real-time telemetry &amp; detection rules</p>
+                </div>
+                <button @click="simulatorOpen = false" class="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="mt-6 flex-1 space-y-3">
+                <button type="button" @click="runSimulation('normal', $data)"
+                        class="w-full rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 p-4 text-left hover:bg-[#10B981]/20 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-semibold text-white">Normal User Burst</span>
+                        <span class="font-mono text-[11px] text-[#10B981]">8x 200 OK</span>
+                    </div>
+                    <p class="mt-1 text-xs text-zinc-400">Sends 8 healthy API requests with low latency.</p>
+                </button>
+
+                <button type="button" @click="runSimulation('brute-force', $data)"
+                        class="w-full rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/10 p-4 text-left hover:bg-[#F43F5E]/20 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-semibold text-white">Brute-Force Login Attack</span>
+                        <span class="font-mono text-[11px] text-[#F43F5E]">7x 401 FAIL</span>
+                    </div>
+                    <p class="mt-1 text-xs text-zinc-400">Rapid 401 failures from <span class="font-mono">185.220.101.42</span>.</p>
+                </button>
+
+                <button type="button" @click="runSimulation('latency', $data)"
+                        class="w-full rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-4 text-left hover:bg-[#F59E0B]/20 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-semibold text-white">API Latency Degradation</span>
+                        <span class="font-mono text-[11px] text-[#F59E0B]">&gt;2200ms</span>
+                    </div>
+                    <p class="mt-1 text-xs text-zinc-400">Sends slow responses to trigger High Latency alerts.</p>
+                </button>
+
+                <button type="button" @click="runSimulation('rate-spike', $data)"
+                        class="w-full rounded-xl border border-[#6366F1]/30 bg-[#6366F1]/10 p-4 text-left hover:bg-[#6366F1]/20 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-semibold text-white">DDoS Rate Spike</span>
+                        <span class="font-mono text-[11px] text-[#6366F1]">25x BURST</span>
+                    </div>
+                    <p class="mt-1 text-xs text-zinc-400">25 rapid requests from <span class="font-mono">45.33.32.156</span>.</p>
+                </button>
+            </div>
+
+            <div x-show="simStatus" class="mt-4 rounded-lg border border-[#27272A] bg-[#09090B] p-3 font-mono text-xs text-[#10B981]" x-text="simStatus"></div>
+        </div>
     </div>
 </main>
+
+<script th:inline="javascript">
+    const csrfToken = /*[[${_csrf.token}]]*/ '';
+    const chartLabels = /*[[${chartLabels}]]*/ [];
+    const normalCounts = /*[[${normalCounts}]]*/ [];
+    const threatCounts = /*[[${threatCounts}]]*/ [];
+
+    const ctx = document.getElementById('trafficChart').getContext('2d');
+    const trafficChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: chartLabels.length ? chartLabels : ['Now'],
+            datasets: [
+                {
+                    label: 'Normal Requests',
+                    data: normalCounts.length ? normalCounts : [0],
+                    borderColor: '#10B981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                    tension: 0.35,
+                    fill: true
+                },
+                {
+                    label: 'Threat Events',
+                    data: threatCounts.length ? threatCounts : [0],
+                    borderColor: '#F43F5E',
+                    backgroundColor: 'rgba(244, 63, 94, 0.12)',
+                    tension: 0.35,
+                    fill: true
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { labels: { color: '#A1A1AA', font: { family: 'JetBrains Mono', size: 11 } } }
+            },
+            scales: {
+                x: { ticks: { color: '#71717A', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: '#27272A' } },
+                y: { beginAtZero: true, ticks: { color: '#71717A', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: '#27272A' } }
+            }
+        }
+    });
+
+    // Real-Time SSE Connection
+    const eventSource = new EventSource('/api/stream');
+    eventSource.addEventListener('log', (event) => {
+        const log = JSON.parse(event.data);
+        const tbody = document.getElementById('sse-log-body');
+        const totalEl = document.getElementById('kpi-total-requests');
+        totalEl.textContent = parseInt(totalEl.textContent || '0', 10) + 1;
+
+        let badgeClass = 'bg-[#10B981]/15 text-[#10B981]';
+        if (log.statusCode === 429) badgeClass = 'bg-[#F59E0B]/15 text-[#F59E0B]';
+        else if (log.statusCode >= 400) badgeClass = 'bg-[#F43F5E]/15 text-[#F43F5E]';
+
+        const row = document.createElement('tr');
+        row.className = 'bg-[#6366F1]/5 hover:bg-zinc-900/40 transition-colors';
+        row.innerHTML = `
+            <td class="px-5 py-2.5"><span class="rounded px-2 py-0.5 text-[11px] font-semibold ${badgeClass}">${log.statusCode}</span></td>
+            <td class="px-5 py-2.5 text-zinc-300">${log.method}</td>
+            <td class="px-5 py-2.5 text-white">${log.endpoint}</td>
+            <td class="px-5 py-2.5 text-zinc-300">${log.ipAddress}</td>
+            <td class="px-5 py-2.5 ${log.responseTimeMs > 1500 ? 'text-[#F59E0B] font-semibold' : 'text-zinc-400'}">${log.responseTimeMs}ms</td>
+            <td class="px-5 py-2.5 max-w-xs truncate text-zinc-400">${log.payloadSummary || ''}</td>
+        `;
+        tbody.prepend(row);
+
+        // Update Chart.js latest bucket
+        const lastIdx = trafficChart.data.datasets[0].data.length - 1;
+        if (log.statusCode >= 400 || log.responseTimeMs > 1500) {
+            trafficChart.data.datasets[1].data[lastIdx] += 1;
+        } else {
+            trafficChart.data.datasets[0].data[lastIdx] += 1;
+        }
+        trafficChart.update('none');
+    });
+
+    eventSource.addEventListener('alert', (event) => {
+        const alert = JSON.parse(event.data);
+        const alertsEl = document.getElementById('kpi-open-alerts');
+        alertsEl.textContent = parseInt(alertsEl.textContent || '0', 10) + 1;
+
+        const noAlerts = document.getElementById('no-alerts-msg');
+        if (noAlerts) noAlerts.remove();
+
+        const feed = document.getElementById('alerts-feed');
+        const card = document.createElement('div');
+        card.id = 'alert-card-' + alert.id;
+        card.className = 'rounded-lg border border-[#F43F5E]/40 bg-[#F43F5E]/15 p-3';
+        card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-semibold text-[#F43F5E]">${alert.alertType}</span>
+                <span class="font-mono text-[10px] text-zinc-400">NEW</span>
+            </div>
+            <p class="mt-1 font-mono text-[11px] text-white">${alert.ipAddress}</p>
+            <p class="mt-0.5 text-xs text-zinc-300">${alert.message}</p>
+        `;
+        feed.prepend(card);
+    });
+
+    async function runSimulation(type, alpineData) {
+        alpineData.simStatus = 'Running ' + type + ' simulation...';
+        try {
+            const res = await fetch('/api/simulate/' + type, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrfToken }
+            });
+            const data = await res.json();
+            alpineData.simStatus = `Sent ${data.requestsSent} requests (${data.alertsTriggered} alerts triggered)`;
+        } catch (err) {
+            alpineData.simStatus = 'Simulation failed: ' + err.message;
+        }
+    }
+</script>
+
 </body>
 </html>
