@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>SentinelLog Pro — Real-Time API Security &amp; Threat Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #09090B; color: #F4F4F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+        .glass-card { background-color: rgba(18, 18, 21, 0.85); backdrop-filter: blur(12px); border: 1px solid #27272A; }
+    </style>
+</head>
+<body class="min-h-screen bg-[#09090B] text-zinc-100 antialiased selection:bg-[#6366F1]/30">
+
+<!-- Subtle Ambient Glow -->
+<div class="pointer-events-none fixed inset-0 overflow-hidden">
+    <div class="absolute -top-40 left-1/2 h-96 w-[44rem] -translate-x-1/2 rounded-full bg-[#6366F1]/15 blur-3xl"></div>
+    <div class="absolute bottom-0 right-1/4 h-72 w-96 rounded-full bg-[#10B981]/10 blur-3xl"></div>
+</div>
+
+<!-- Navbar -->
+<header class="relative z-10 border-b border-[#27272A] bg-[#09090B]/80 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+        <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#6366F1]/20 border border-[#6366F1]/40 text-[#6366F1]">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+            </div>
+            <span class="text-lg font-bold tracking-tight text-white">SentinelLog</span>
+            <span class="rounded bg-[#6366F1]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#6366F1]">PRO</span>
+        </div>
+        <div class="flex items-center gap-3">
+            <a th:href="@{/login}" class="rounded-lg px-4 py-2 text-sm font-medium text-zinc-300 hover:text-white transition-colors">Sign In</a>
+            <a th:href="@{/login}" class="rounded-lg bg-[#6366F1] px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-[#6366F1]/25 hover:bg-[#5558E6] transition-all">
+                Launch Live Demo
+            </a>
+        </div>
+    </div>
+</header>
+
+<!-- Hero Section -->
+<main class="relative z-10 mx-auto max-w-7xl px-6 pt-20 pb-24">
+    <div class="mx-auto max-w-3xl text-center">
+        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-[#27272A] bg-[#121215] px-3.5 py-1.5 text-xs font-medium text-zinc-300">
+            <span class="h-2 w-2 rounded-full bg-[#10B981] animate-pulse"></span>
+            Real-Time API Telemetry &amp; Edge Threat Defense
+        </div>
+
+        <h1 class="text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
+            Stop API Attacks Before They Reach Your Core.
+        </h1>
+
+        <p class="mt-6 text-lg leading-relaxed text-zinc-400">
+            SentinelLog Pro ingests high-velocity API logs, detects brute-force, SQLi, and latency anomalies in real time,
+            and enforces instant <span class="font-mono text-[#F43F5E]">403 Forbidden</span> edge blocks — all from an obsidian-dark command center.
+        </p>
+
+        <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
+            <a th:href="@{/login}"
+               class="inline-flex items-center gap-2 rounded-xl bg-[#6366F1] px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-[#6366F1]/25 hover:bg-[#5558E6] transition-all">
+                Launch Live Demo
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                </svg>
+            </a>
+            <a th:href="@{/register}"
+               class="inline-flex items-center gap-2 rounded-xl border border-[#27272A] bg-[#121215] px-6 py-3.5 text-sm font-semibold text-zinc-200 hover:border-zinc-600 hover:text-white transition-all">
+                Create Analyst Account
+            </a>
+        </div>
+    </div>
+
+    <!-- Live Architecture Preview Cards -->
+    <section class="mt-20 grid gap-6 md:grid-cols-3">
+        <!-- Card 1 -->
+        <div class="glass-card rounded-2xl p-6">
+            <div class="flex items-center justify-between">
+                <span class="rounded-md bg-[#10B981]/15 px-2.5 py-1 font-mono text-xs font-semibold text-[#10B981]">INGESTION</span>
+                <span class="font-mono text-xs text-zinc-500">POST /api/logs</span>
+            </div>
+            <h3 class="mt-4 text-lg font-semibold text-white">Sub-Millisecond Log Pipeline</h3>
+            <p class="mt-2 text-sm text-zinc-400">
+                Authenticate microservices with <span class="font-mono text-zinc-200">X-API-KEY</span> and stream telemetry over Server-Sent Events (SSE) with zero page reloads.
+            </p>
+            <div class="mt-5 rounded-lg border border-[#27272A] bg-[#09090B] p-3 font-mono text-xs text-zinc-300">
+                <div class="flex justify-between">
+                    <span class="text-[#10B981]">200 OK</span>
+                    <span class="text-zinc-500">42ms</span>
+                </div>
+                <div class="mt-1 truncate text-zinc-400">GET /api/v1/users/profile</div>
+            </div>
+        </div>
+
+        <!-- Card 2 -->
+        <div class="glass-card rounded-2xl p-6">
+            <div class="flex items-center justify-between">
+                <span class="rounded-md bg-[#F59E0B]/15 px-2.5 py-1 font-mono text-xs font-semibold text-[#F59E0B]">DETECTION</span>
+                <span class="font-mono text-xs text-zinc-500">DYNAMIC RULES</span>
+            </div>
+            <h3 class="mt-4 text-lg font-semibold text-white">Live Threshold Engine</h3>
+            <p class="mt-2 text-sm text-zinc-400">
+                Tune brute-force, rate-spike, and latency rules directly in the database without restarting your Spring Boot cluster.
+            </p>
+            <div class="mt-5 rounded-lg border border-[#27272A] bg-[#09090B] p-3 font-mono text-xs text-zinc-300">
+                <div class="flex justify-between">
+                    <span class="text-[#F59E0B]">429 SPIKE</span>
+                    <span class="text-zinc-500">window: 10s</span>
+                </div>
+                <div class="mt-1 truncate text-zinc-400">198.51.100.34 &rarr; Alert Raised</div>
+            </div>
+        </div>
+
+        <!-- Card 3 -->
+        <div class="glass-card rounded-2xl p-6">
+            <div class="flex items-center justify-between">
+                <span class="rounded-md bg-[#F43F5E]/15 px-2.5 py-1 font-mono text-xs font-semibold text-[#F43F5E]">FIREWALL</span>
+                <span class="font-mono text-xs text-zinc-500">EDGE FILTER</span>
+            </div>
+            <h3 class="mt-4 text-lg font-semibold text-white">1-Click IP Blocklist</h3>
+            <p class="mt-2 text-sm text-zinc-400">
+                Block malicious IPs via HTMX in a single click. Our Spring Security filter immediately drops blocked traffic with <span class="font-mono text-[#F43F5E]">403 Forbidden</span>.
+            </p>
+            <div class="mt-5 rounded-lg border border-[#27272A] bg-[#09090B] p-3 font-mono text-xs text-zinc-300">
+                <div class="flex justify-between">
+                    <span class="text-[#F43F5E]">403 BLOCKED</span>
+                    <span class="text-zinc-500">0ms</span>
+                </div>
+                <div class="mt-1 truncate text-zinc-400">185.220.101.45 &rarr; Dropped</div>
+            </div>
+        </div>
+    </section>
+</main>
+
+</body>
+</html>

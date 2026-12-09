@@ -1,0 +1,144 @@
+# SentinelLog Pro — Project Specification
+
+> [!IMPORTANT]
+> **Mandatory AI Maintenance Rule:**
+> *Whenever any file, route, entity, or UI component is added or modified during development, the AI MUST update the **Status Checklist** and **Architecture Notes** at the bottom of `PROJECT_SPEC.md` before finishing its turn.*
+
+---
+
+## 1. Overview
+
+**SentinelLog Pro** is a Real-Time API Security & Threat Intelligence SaaS built with Java 21 and Spring Boot. It provides live API traffic ingestion, dynamic threat detection, an instant IP firewall filter, real-time SSE telemetry streaming, and an interactive attack simulator wrapped in an obsidian-dark SaaS command center.
+
+---
+
+## 2. Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Language** | Java 21 |
+| **Framework** | Spring Boot 3.4+ |
+| **Build Tool** | Maven |
+| **Security** | Spring Security (Session Auth + `X-API-KEY` Ingestion Auth + IP Blocklist Filter) |
+| **Persistence** | Spring Data JPA / Hibernate |
+| **Databases** | PostgreSQL (`prod` profile) + H2 in-memory (`dev` profile — runs immediately without external setup) |
+| **Templating** | Thymeleaf |
+| **Interactivity** | HTMX + Alpine.js |
+| **Styling** | Tailwind CSS (CDN) |
+| **Data Visualization** | Chart.js (CDN) |
+
+---
+
+## 3. Modern UI/UX Design System
+
+- **Theme:** Deep obsidian dark UI
+  - Background: `#09090B`
+  - Glass Cards: `#121215` with `backdrop-blur`
+  - Borders: `1px solid #27272A` hairline borders
+- **Typography (Google Fonts):**
+  - UI & Headings: `Plus Jakarta Sans`
+  - Monospace (IP addresses, logs, API keys, HTTP badges): `JetBrains Mono`
+- **Semantic Accent Palette:**
+  - **Emerald (`#10B981`):** Normal / `200 OK` / Healthy
+  - **Amber (`#F59E0B`):** Warnings / `429 Too Many Requests` / Latency Spikes
+  - **Rose (`#F43F5E`):** Threats / `403 Forbidden` / `500` / Blocked IPs
+  - **Indigo (`#6366F1`):** Primary actions, active states, interactive controls
+- **Layout & Navigation:**
+  - Collapsible left sidebar + persistent top status bar
+  - Bento-grid KPI and telemetry cards
+  - Slide-over drawers (e.g., Attack Simulator Drawer)
+  - Smooth HTMX partial updates (no clunky full-page reloads)
+
+---
+
+## 4. Pages & Core Features
+
+### `/` — Landing Page
+- Modern SaaS hero section with SentinelLog Pro value proposition
+- Live architecture preview cards (Ingestion Pipeline, Detection Engine, Edge Firewall)
+- Direct **"Launch Live Demo"** CTA button
+
+### `/login` & `/register` — Authentication
+- Sleek glassmorphic auth pages
+- **1-Click Demo Admin Login** button (immediate access as `ADMIN`)
+- **1-Click Demo Analyst Login** button (immediate access as `ANALYST`) so recruiters and testers can enter immediately without typing credentials
+
+### `/dashboard` — Command Center
+- **Real-Time SSE Live Log Feed:** Server-Sent Events stream updating incoming API requests and security events live
+- **KPI Bento Cards:**
+  - Total Requests
+  - Blocked Threats
+  - Avg Latency (ms)
+  - Active Rules
+- **Chart.js Traffic & Threat Timeline:** Live-updating dual-series chart comparing normal traffic vs. flagged threats
+- **Interactive Attack Simulator Drawer:** Slide-over drawer with one-click buttons to simulate:
+  - Normal Traffic
+  - Brute-Force Login Attack
+  - SQLi / Bad Payload
+  - Slow Latency Spike
+
+### `/firewall` — IP Threat & Blocklist Manager
+- Searchable table of flagged and blocked IPs (live filtering via HTMX)
+- One-click **Block IP** / **Unblock IP** actions via HTMX partial swaps
+- **Spring Security Filter Enforcement:** Any IP present in the blocklist is immediately rejected with `403 Forbidden` at the filter chain level
+
+### `/rules` — Dynamic Detection Engine & API Keys
+- Live sliders/forms to update detection alert thresholds (`thresholdValue`, `windowSeconds`, `enabled`) directly in the database without restarting the server
+- **API Key Generator (`X-API-KEY`):** Create, view, and revoke API keys used to authenticate external log ingestion requests
+
+---
+
+## 5. Database Entities
+
+| Entity | Fields |
+| :--- | :--- |
+| **`User`** | `id`, `username`, `password`, `role` (`ADMIN` / `ANALYST`) |
+| **`ApiKey`** | `id`, `label`, `keyValue`, `active`, `createdAt` |
+| **`ApiLog`** | `id`, `endpoint`, `method`, `ipAddress`, `statusCode`, `responseTimeMs`, `payloadSummary`, `timestamp` |
+| **`SecurityAlert`** | `id`, `alertType`, `ipAddress`, `severity`, `message`, `resolved`, `createdAt` |
+| **`BlockedIp`** | `id`, `ipAddress`, `reason`, `blockedBy`, `blockedAt` |
+| **`DetectionRule`** | `id`, `ruleKey`, `name`, `thresholdValue`, `windowSeconds`, `enabled` |
+
+---
+
+## 6. Build Checklist & Status Checklist
+
+### Phase 1: Core & Auth
+- [x] Initialize Maven project (`pom.xml`) with Java 21 & Spring Boot 3.4+ dependencies
+- [x] Configure `application.yml` (`dev` H2 profile + `prod` PostgreSQL profile)
+- [x] Implement JPA entities (`User`, `ApiKey`, `ApiLog`, `SecurityAlert`, `BlockedIp`, `DetectionRule`) & repositories
+- [x] Seed demo users (`ADMIN` & `ANALYST`), default detection rules, and sample API key on startup
+- [x] Configure Spring Security (`SecurityFilterChain`, password encoder, role-based access)
+- [x] Build shared obsidian-dark Thymeleaf layout (collapsible sidebar, top status bar, Tailwind/HTMX/Alpine/Chart.js CDNs)
+- [x] Build `/` Landing Page, `/login` (with 1-Click Demo Admin & Analyst logins), and `/register`
+
+### Phase 2: Ingestion, Firewall & Rule Engine
+- [ ] Implement `X-API-KEY` authentication filter/validation for log ingestion endpoints
+- [ ] Implement IP Blocklist Spring Filter (`403 Forbidden` immediate rejection for blocked IPs)
+- [ ] Build log ingestion REST endpoint (`POST /api/v1/logs`)
+- [ ] Implement Dynamic Detection Engine evaluating `DetectionRule` thresholds (Brute-Force, SQLi/Bad Payload, Latency Spike, Rate Limit) and generating `SecurityAlert` records
+- [ ] Build `/firewall` page with HTMX searchable IP table and one-click Block/Unblock actions
+- [ ] Build `/rules` page with live threshold sliders/forms and `X-API-KEY` generator/management
+
+### Phase 3: Dashboard, SSE & Simulator
+- [ ] Implement SSE emitter service (`SseEmitter` registry) broadcasting live logs, alerts, and KPI updates
+- [ ] Build `/dashboard` Command Center with KPI bento cards and live SSE log feed
+- [ ] Integrate Chart.js Traffic & Threat Timeline with real-time updates
+- [ ] Build interactive **Attack Simulator Drawer** (Normal Traffic, Brute-Force Login Attack, SQLi/Bad Payload, Slow Latency Spike)
+
+### Phase 4: Tests, Docker & Cloud Deployment
+- [ ] Write unit and integration tests (Security filters, Detection Engine, Ingestion API, Firewall blocking)
+- [ ] Create `Dockerfile` and `docker-compose.yml` (App + PostgreSQL)
+- [ ] Verify production profile build and cloud deployment readiness
+
+---
+
+## 7. Architecture Notes
+
+- **Phase 1 Completed (`2026-12-09`):**
+  - **Build & Config:** Added `pom.xml` (Spring Boot `3.4.5`, Java 21, Web, Data JPA, Security, Thymeleaf + Spring Security 6 extras, Validation, H2, PostgreSQL), Maven Wrapper (`mvnw`, `mvnw.cmd`, `.mvn/wrapper/*`), `.gitignore`, `application.properties` (local file-backed H2 `./data/sentinellog`), and `application-prod.properties` (PostgreSQL via `DATABASE_URL`, `DB_USER`, `DB_PASSWORD`).
+  - **Entities (`com.sentinellog.model`):** `Role` (`ADMIN`, `ANALYST`), `User` (`users` table), `ApiKey` (`api_keys`), `ApiLog` (`api_logs`), `SecurityAlert` (`security_alerts`), `BlockedIp` (`blocked_ips`), `DetectionRule` (`detection_rules`).
+  - **Repositories (`com.sentinellog.repository`):** `UserRepository`, `ApiKeyRepository`, `ApiLogRepository`, `SecurityAlertRepository`, `BlockedIpRepository`, `DetectionRuleRepository`.
+  - **Seeding (`com.sentinellog.config.DataSeeder`):** Seeds `admin`/`admin123` (`ADMIN`), `analyst`/`analyst123` (`ANALYST`), demo API key `sl_live_demo_key_987654321`, 3 default `DetectionRule` rows (`BRUTE_FORCE`, `HIGH_LATENCY`, `RATE_SPIKE`), 15 sample `ApiLog` entries, and 2 sample `SecurityAlert` entries.
+  - **Security (`com.sentinellog.security`):** `CustomUserDetailsService` and `SecurityConfig` (`BCryptPasswordEncoder`, public `/`, `/login`, `/register`, `/api/logs/**`, `/h2-console/**`, static assets; protected `/dashboard/**`, `/firewall/**`, `/rules/**`).
+  - **Controllers & Views:** `AuthController` (`/`, `/login`, `/register`), `DashboardController` (`/dashboard` Phase 1 stub), `fragments/layout.html` (obsidian `#09090B` + `#121215` glass cards, `Plus Jakarta Sans` + `JetBrains Mono`, Tailwind/HTMX/Alpine/Chart.js CDNs, collapsible sidebar), `landing.html`, `login.html` (1-Click Demo Admin & Demo Analyst buttons), `register.html`, `dashboard.html`.
